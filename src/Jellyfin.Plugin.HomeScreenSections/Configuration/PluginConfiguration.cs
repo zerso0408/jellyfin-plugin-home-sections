@@ -14,6 +14,14 @@ namespace Jellyfin.Plugin.HomeScreenSections.Configuration
         public bool AllowUserOverride { get; set; } = true;
 
         /// <summary>
+        /// Let users turn Modular Home on and off for themselves. When this is off the home screen always
+        /// follows <see cref="Enabled"/>, no matter what a user picked before, and the toggle on the user
+        /// page is shown greyed out. Users can still choose their sections as long as
+        /// <see cref="AllowUserOverride"/> is on.
+        /// </summary>
+        public bool AllowUserToggleModularHome { get; set; } = false;
+
+        /// <summary>
         /// Show the user facing settings page inside Jellyfin's own user preferences menu (replacing the
         /// built in "Home" entry) instead of in the Plugin Pages sidebar section.
         /// </summary>

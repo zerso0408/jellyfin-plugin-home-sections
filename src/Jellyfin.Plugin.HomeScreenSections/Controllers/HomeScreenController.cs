@@ -219,13 +219,14 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
             var cfg = HomeScreenSectionsPlugin.Instance?.Configuration;
             if (cfg == null)
             {
-                return Ok(new { Enabled = false, AllowUserOverride = false, ReplaceHomePreferences = false });
+                return Ok(new { Enabled = false, AllowUserOverride = false, AllowUserToggleModularHome = false, ReplaceHomePreferences = false });
             }
 
             return Ok(new
             {
                 Enabled = cfg.Enabled,
                 AllowUserOverride = cfg.AllowUserOverride,
+                AllowUserToggleModularHome = cfg.AllowUserToggleModularHome,
                 PaginationEnabled = cfg.LazyLoadEnabled,
                 NumResultsPerPage = cfg.NumSectionsPerPage,
                 ReplaceHomePreferences = cfg.ReplaceHomePreferences

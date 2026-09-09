@@ -75,6 +75,8 @@
   "AdminEnabledByDefaultDesc": "Home Screen Sections standardmäßig für alle Benutzer aktivieren?",
   "AdminAllowUserOverride": "Benutzerüberschreibung erlauben",
   "AdminAllowUserOverrideDesc": "Können Benutzer dieses Plugin für ihre eigene Ansicht aktivieren/deaktivieren?",
+  "AdminAllowUserToggleModularHome": "Benutzer dürfen \"Modular Home\" ein- und ausschalten",
+  "AdminAllowUserToggleModularHomeDesc": "Ist die Option aus, richtet sich der Startbildschirm immer nach \"Standardmäßig aktiviert\" oben und der Schalter auf der Benutzerseite wird nur ausgegraut angezeigt. Die Sektionen können Benutzer weiterhin selbst wählen.",
   "AdminReplaceHomePreferences": "Im Einstellungsmenü anzeigen",
   "AdminReplaceHomePreferencesDesc": "Die Benutzerseite anstelle des eingebauten Eintrags \"Startseite\" in das Einstellungsmenü von Jellyfin einhängen, statt sie in der Seitenleiste unter den Plugin-Einstellungen aufzulisten.",
   "AdminHideFromUser": "Vor Benutzern verbergen",

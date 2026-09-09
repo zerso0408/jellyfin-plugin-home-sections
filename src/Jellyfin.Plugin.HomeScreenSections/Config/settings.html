@@ -32,6 +32,7 @@
 
                 var uiLanguage = document.documentElement.lang || navigator.language || 'en';
                 var pageTranslations = {};
+                var allowUserToggleModularHome = false;
 
                 // Translate static page elements
                 ApiClient.fetch({
@@ -61,18 +62,22 @@
                         accept: 'application/json'
                     }
                 }).then(function (hssMeta) {
+                    allowUserToggleModularHome = hssMeta.AllowUserToggleModularHome === true;
+
                     ApiClient.getDisplayPreferences('usersettings', ApiClient.getCurrentUserId(), 'emby').then(function (userSettings) {
-                        document.querySelector('#modularHomeEnabled').checked = userSettings.CustomPrefs['useModularHome'] === 'true';
+                        var toggle = document.querySelector('#modularHomeEnabled');
+                        var userPreference = userSettings.CustomPrefs['useModularHome'];
+
+                        // Same decision the home screen itself makes, see isUserUsingHomeScreenSections.
+                        toggle.checked = allowUserToggleModularHome && userPreference !== undefined
+                            ? userPreference === 'true'
+                            : hssMeta.Enabled;
+
+                        if (!allowUserToggleModularHome) {
+                            toggle.disabled = true;
+                            toggle.parentElement.style.opacity = "0.5";
+                        }
                     });
-
-                    if (!document.querySelector('#modularHomeEnabled').checked) {
-                        document.querySelector('#modularHomeEnabled').checked = hssMeta.Enabled;
-                    }
-
-                    if (hssMeta.AllowUserOverride !== true) {
-                        document.querySelector('#modularHomeEnabled').disabled = true;
-                        document.querySelector('#modularHomeEnabled').parentElement.style.opacity = "0.5";
-                    }
 
                     ApiClient.fetch({
                         url: ApiClient.getUrl('ModularHomeViews/UserSettings?userId=' + ApiClient.getCurrentUserId()),
@@ -127,11 +132,15 @@
 
                 document.querySelector('.configForm')
                     .addEventListener('submit', function (e) {
-                        ApiClient.getDisplayPreferences('usersettings', ApiClient.getCurrentUserId(), 'emby').then(function (userSettings) {
-                            userSettings.CustomPrefs['useModularHome'] = document.querySelector('#modularHomeEnabled').checked ? 'true' : 'false';
+                        // With the toggle locked the checkbox only mirrors the admin default, so writing it
+                        // back would turn that default into a stored user preference.
+                        if (allowUserToggleModularHome) {
+                            ApiClient.getDisplayPreferences('usersettings', ApiClient.getCurrentUserId(), 'emby').then(function (userSettings) {
+                                userSettings.CustomPrefs['useModularHome'] = document.querySelector('#modularHomeEnabled').checked ? 'true' : 'false';
 
-                            ApiClient.updateDisplayPreferences('usersettings', userSettings, ApiClient.getCurrentUserId(), 'emby');
-                        });
+                                ApiClient.updateDisplayPreferences('usersettings', userSettings, ApiClient.getCurrentUserId(), 'emby');
+                            });
+                        }
 
                         let data = {
                             UserId: ApiClient.getCurrentUserId(),

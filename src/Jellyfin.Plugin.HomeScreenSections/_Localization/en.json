@@ -85,6 +85,8 @@
   "AdminEnabledByDefaultDesc": "Enable Home Screen Sections by default for all users?",
   "AdminAllowUserOverride": "Allow User Override",
   "AdminAllowUserOverrideDesc": "Can users enable/disable this plugin for their own view?",
+  "AdminAllowUserToggleModularHome": "Let users turn Modular Home on and off",
+  "AdminAllowUserToggleModularHomeDesc": "When off, the home screen always follows \"Enabled by Default\" above and the toggle on the user page is only shown greyed out. Users can still pick their sections.",
   "AdminReplaceHomePreferences": "Show in the user settings menu",
   "AdminReplaceHomePreferencesDesc": "Put the user page into Jellyfin's own settings menu in place of the built in \"Home\" entry, instead of listing it under Plugin Settings in the sidebar.",
   "AdminHideFromUser": "Hide from users",

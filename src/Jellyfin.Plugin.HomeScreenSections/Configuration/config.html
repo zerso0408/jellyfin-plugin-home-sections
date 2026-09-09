@@ -42,6 +42,13 @@
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
+                            <input id="globalAllowUserToggleModularHome" type="checkbox" is="emby-checkbox" class="emby-checkbox">
+                            <span data-i18n="AdminAllowUserToggleModularHome">Let users turn Modular Home on and off</span>
+                        </label>
+                        <div class="fieldDescription" data-i18n="AdminAllowUserToggleModularHomeDesc">When off, the home screen always follows "Enabled by Default" above and the toggle on the user page is only shown greyed out. Users can still pick their sections.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
                             <input id="globalReplaceHomePreferences" type="checkbox" is="emby-checkbox" class="emby-checkbox">
                             <span data-i18n="AdminReplaceHomePreferences">Show in the user settings menu</span>
                         </label>
@@ -1519,6 +1526,7 @@
                     LazyLoadEnabled: document.querySelector('#chkLazyLoadEnabled').checked,
                     NumSectionsPerPage: parseInt(document.querySelector('[data-id=numLazyLoadSections]').value),
                     AllowUserOverride: document.querySelector('#globalAllowUserOverride').checked,
+                    AllowUserToggleModularHome: document.querySelector('#globalAllowUserToggleModularHome').checked,
                     ReplaceHomePreferences: document.querySelector('#globalReplaceHomePreferences').checked,
                     LibreTranslateUrl: document.querySelector('[data-id=txtLibreTranslateUrl]').value,
                     LibreTranslateApiKey: document.querySelector('[data-id=txtLibreTranslateApiKey]').value,
@@ -1568,6 +1576,7 @@
                     .then(function (config) {
                         document.querySelector('#globalEnabledDefault').checked = config.Enabled;
                         document.querySelector('#globalAllowUserOverride').checked = config.AllowUserOverride;
+                        document.querySelector('#globalAllowUserToggleModularHome').checked = config.AllowUserToggleModularHome;
                         document.querySelector('#globalReplaceHomePreferences').checked = config.ReplaceHomePreferences;
                         document.querySelector('[data-id=txtLibreTranslateUrl]').value = config.LibreTranslateUrl;
                         document.querySelector('[data-id=txtLibreTranslateApiKey]').value = config.LibreTranslateApiKey;

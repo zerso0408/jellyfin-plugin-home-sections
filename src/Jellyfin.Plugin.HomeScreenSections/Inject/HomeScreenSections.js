@@ -277,9 +277,10 @@ if (typeof HomeSettingsMenuHandler == 'undefined') {
                         var userPreference = userSettings.CustomPrefs['useModularHome'];
 
                         // Taking over the "Home" entry is only correct while Modular Home actually replaces the
-                        // home screen, otherwise the user would lose their way back to the vanilla home settings.
-                        var modularHomeActive = meta.AllowUserOverride
-                            ? (userPreference === 'true' || (userPreference !== 'false' && meta.Enabled))
+                        // home screen, otherwise the user would lose their way back to the vanilla home
+                        // settings. Same decision the home screen makes, see isUserUsingHomeScreenSections.
+                        var modularHomeActive = meta.AllowUserToggleModularHome === true && userPreference !== undefined
+                            ? userPreference === 'true'
                             : meta.Enabled;
 
                         if (!modularHomeActive) {

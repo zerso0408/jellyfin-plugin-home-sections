@@ -391,7 +391,7 @@
     
     function isUserUsingHomeScreenSections(pluginMeta, _userSettings) {
         try {
-            if (pluginMeta && pluginMeta.AllowUserOverride === true) {
+            if (pluginMeta && pluginMeta.AllowUserToggleModularHome === true) {
                 var data = _userSettings && _userSettings.getData && _userSettings.getData();
                 if (data && data.CustomPrefs && data.CustomPrefs.useModularHome !== undefined) {
                     return data.CustomPrefs.useModularHome === "true";
