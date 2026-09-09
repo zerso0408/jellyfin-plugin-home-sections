@@ -89,14 +89,16 @@ if (typeof TopTenSectionHandler == 'undefined') {
 if (typeof HomeSettingsMenuHandler == 'undefined') {
     // Moves the user facing settings page (served by PluginPages at /ModularHomeViews/settings) into
     // Jellyfin's own user settings menu, taking the place of the built in "Home" entry, and removes the
-    // duplicate entry PluginPages puts in the sidebar. Everything here is a no-op unless the admin enabled
+    // duplicate entry PluginPages puts in the user menu. Everything here is a no-op unless the admin enabled
     // "Show in the user settings menu" and Modular Home is actually active for the current user.
     const HomeSettingsMenuHandler = {
         pageUrl: '/ModularHomeViews/settings',
         entryClass: 'hss-home-settings-entry',
         hiddenClass: 'hss-hidden-menu-entry',
+        ownerClass: 'hss-owns-home-settings',
         state: null, // null = unknown, false = leave the menu alone, object = { label }
         loading: false,
+        retryAt: 0,
         scheduled: false,
 
         init: function () {
@@ -106,13 +108,15 @@ if (typeof HomeSettingsMenuHandler == 'undefined') {
                 subtree: true
             });
 
+            window.addEventListener('hashchange', HomeSettingsMenuHandler.onMutation);
+
             HomeSettingsMenuHandler.apply();
         },
 
         // Rendering a home screen full of cards fires a lot of mutations, so only look at the result of a
         // batch of them rather than at every single one.
         onMutation: function () {
-            if (HomeSettingsMenuHandler.scheduled || HomeSettingsMenuHandler.state === false) {
+            if (HomeSettingsMenuHandler.scheduled) {
                 return;
             }
 
@@ -125,15 +129,10 @@ if (typeof HomeSettingsMenuHandler == 'undefined') {
         },
 
         apply: function () {
+            // Independent of everything below: the PluginPages host page can come up empty, see fillUserPage.
+            HomeSettingsMenuHandler.fillUserPage();
+
             if (HomeSettingsMenuHandler.state === false) {
-                return;
-            }
-
-            // The settings menu is the only page carrying a "Home" preferences entry. The SPA keeps previously
-            // visited pages around, so there can be more than one of them in the document.
-            var homeEntries = document.querySelectorAll('.userPreferencesPage .lnkHomePreferences:not(.' + HomeSettingsMenuHandler.hiddenClass + ')');
-
-            if (homeEntries.length === 0) {
                 return;
             }
 
@@ -142,34 +141,96 @@ if (typeof HomeSettingsMenuHandler == 'undefined') {
                 return;
             }
 
-            HomeSettingsMenuHandler.hideSidebarEntry();
+            // The duplicate entry lives in the app shell's user menu, so this has to run on every page rather
+            // than only while the settings menu itself is open.
+            HomeSettingsMenuHandler.hideDuplicateEntry();
 
-            homeEntries.forEach(function (homeEntry) {
-                // A re-render can hand us back a fresh "Home" entry next to the one we already inserted.
-                if (homeEntry.parentNode.querySelector('.' + HomeSettingsMenuHandler.entryClass) === null) {
-                    homeEntry.parentNode.insertBefore(HomeSettingsMenuHandler.buildEntry(), homeEntry);
-                }
+            // The settings menu is the only page carrying a "Home" preferences entry. The SPA keeps previously
+            // visited pages around, so there can be more than one of them in the document.
+            document.querySelectorAll('.userPreferencesPage .lnkHomePreferences:not(.' + HomeSettingsMenuHandler.hiddenClass + ')')
+                .forEach(function (homeEntry) {
+                    // A re-render can hand us back a fresh "Home" entry next to the one we already inserted.
+                    if (homeEntry.parentNode.querySelector('.' + HomeSettingsMenuHandler.entryClass) === null) {
+                        homeEntry.parentNode.insertBefore(HomeSettingsMenuHandler.buildEntry(), homeEntry);
+                    }
 
-                homeEntry.classList.add(HomeSettingsMenuHandler.hiddenClass);
-            });
+                    homeEntry.classList.add(HomeSettingsMenuHandler.hiddenClass);
+                });
         },
 
-        // The sidebar entry PluginPages renders for us would be a second way into the same page.
-        hideSidebarEntry: function () {
-            var entries = document.querySelectorAll('a[data-plugin-pages="true"]');
+        // The entry PluginPages renders in the user menu is a second way into the same page. The stylesheet
+        // hides it by href as soon as the owner class is set, which avoids it flashing up every time
+        // PluginPages re-renders the menu; this only keeps the separator above the plugin entries from
+        // dangling on its own once ours is gone.
+        hideDuplicateEntry: function () {
+            document.documentElement.classList.add(HomeSettingsMenuHandler.ownerClass);
+
             var othersVisible = false;
 
-            entries.forEach(function (entry) {
-                if ((entry.getAttribute('href') || '').indexOf(HomeSettingsMenuHandler.pageUrl) !== -1) {
-                    entry.classList.add(HomeSettingsMenuHandler.hiddenClass);
-                } else {
+            document.querySelectorAll('a[data-plugin-pages="true"]').forEach(function (entry) {
+                if ((entry.getAttribute('href') || '').indexOf(HomeSettingsMenuHandler.pageUrl) === -1) {
                     othersVisible = true;
                 }
             });
 
-            // Without any other plugin page left the separator above them would dangle on its own.
             document.querySelectorAll('hr[data-plugin-pages="true"]').forEach(function (separator) {
                 separator.classList.toggle(HomeSettingsMenuHandler.hiddenClass, !othersVisible);
+            });
+        },
+
+        // PluginPages fills its host page from a 100ms timer and gives up silently when the page hasn't been
+        // made visible by then, which is what happens when navigating there from another user preferences
+        // page - the user then sees a blank page until they reload. Fill it ourselves when it stays empty.
+        fillUserPage: function () {
+            var hash = window.location.hash || '';
+
+            if (hash.indexOf('userpluginsettings') === -1 || typeof window.ApiClient === 'undefined' || window.ApiClient === null) {
+                return;
+            }
+
+            var requestedPage = null;
+
+            try {
+                requestedPage = new URL(window.location.protocol + '//' + window.location.host + hash.substring(1))
+                    .searchParams.get('pageUrl');
+            } catch (error) {
+                return;
+            }
+
+            if (requestedPage !== HomeSettingsMenuHandler.pageUrl) {
+                return;
+            }
+
+            document.querySelectorAll('.userPluginSettingsContainer').forEach(function (container) {
+                if (container.childElementCount > 0 || container.dataset.hssFill === 'pending') {
+                    return;
+                }
+
+                container.dataset.hssFill = 'pending';
+
+                // Give the PluginPages timer the chance to win before stepping in.
+                setTimeout(function () {
+                    if (container.childElementCount > 0) {
+                        return;
+                    }
+
+                    window.ApiClient.ajax({
+                        type: 'GET',
+                        url: window.ApiClient.getUrl(HomeSettingsMenuHandler.pageUrl)
+                    }).then(function (response) {
+                        return typeof response === 'string' ? response : response.text();
+                    }).then(function (html) {
+                        if (container.childElementCount > 0) {
+                            return;
+                        }
+
+                        // createContextualFragment, unlike innerHTML, runs the scripts in the page.
+                        container.appendChild(document.createRange().createContextualFragment(html));
+                    }).catch(function (error) {
+                        container.dataset.hssFill = '';
+                        console.warn('HomeScreenSections: failed to load the settings page', error);
+                    });
+                }, 300);
             });
         },
 
@@ -193,7 +254,11 @@ if (typeof HomeSettingsMenuHandler == 'undefined') {
         },
 
         loadState: function () {
-            if (HomeSettingsMenuHandler.loading || typeof window.ApiClient === 'undefined' || window.ApiClient === null) {
+            if (HomeSettingsMenuHandler.loading || Date.now() < HomeSettingsMenuHandler.retryAt) {
+                return;
+            }
+
+            if (typeof window.ApiClient === 'undefined' || window.ApiClient === null || !HomeSettingsMenuHandler.isSignedIn()) {
                 return;
             }
 
@@ -232,8 +297,10 @@ if (typeof HomeSettingsMenuHandler == 'undefined') {
                             });
                     });
             }).catch(function (error) {
+                // Leave the state unknown so a request that only failed because the session wasn't ready yet
+                // gets another chance, just not immediately.
+                HomeSettingsMenuHandler.retryAt = Date.now() + 10000;
                 console.warn('HomeScreenSections: failed to set up the settings menu entry', error);
-                HomeSettingsMenuHandler.state = false;
             }).then(function () {
                 HomeSettingsMenuHandler.loading = false;
 
@@ -241,6 +308,18 @@ if (typeof HomeSettingsMenuHandler == 'undefined') {
                     HomeSettingsMenuHandler.apply();
                 }
             });
+        },
+
+        isSignedIn: function () {
+            try {
+                if (typeof window.ApiClient.isLoggedIn === 'function') {
+                    return window.ApiClient.isLoggedIn();
+                }
+
+                return !!window.ApiClient.getCurrentUserId();
+            } catch (error) {
+                return false;
+            }
         }
     };
 

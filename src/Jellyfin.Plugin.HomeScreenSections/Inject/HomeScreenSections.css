@@ -120,3 +120,10 @@
 .hss-hidden-menu-entry {
     display: none !important;
 }
+
+/* PluginPages re-renders its user menu entries every time the menu opens, so hide its entry for our page
+   by href instead of by class - a class would only be re-applied after the entry already flashed up. The
+   owner class is set once we know the setting is on. */
+.hss-owns-home-settings a[data-plugin-pages="true"][href*="/ModularHomeViews/settings"] {
+    display: none !important;
+}
