@@ -85,6 +85,11 @@
   "AdminEnabledByDefaultDesc": "Enable Home Screen Sections by default for all users?",
   "AdminAllowUserOverride": "Allow User Override",
   "AdminAllowUserOverrideDesc": "Can users enable/disable this plugin for their own view?",
+  "AdminReplaceHomePreferences": "Show in the user settings menu",
+  "AdminReplaceHomePreferencesDesc": "Put the user page into Jellyfin's own settings menu in place of the built in \"Home\" entry, instead of listing it under Plugin Settings in the sidebar.",
+  "AdminHideFromUser": "Hide from users",
+  "AdminHideFromUserDesc": "Hide this section from the user settings page entirely. Hidden sections always follow the \"Enabled\" setting above.",
+  "UserHomeSettingsTitle": "Home",
 
   "AdminUpcomingSectionSettings": "Upcoming Section Settings",
   "AdminUpcomingShowsTimeframe": "Upcoming Shows Timeframe",

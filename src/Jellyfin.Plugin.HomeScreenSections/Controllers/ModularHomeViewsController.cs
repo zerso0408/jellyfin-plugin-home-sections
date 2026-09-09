@@ -55,22 +55,39 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
         /// Get the section types that are registered in Modular Home.
         /// </summary>
         /// <param name="language">Optional language code for translating section display names.</param>
+        /// <param name="forUser">
+        /// When <c>true</c> the list is meant for the user facing settings page: sections the admin marked as
+        /// hidden are left out and the remaining ones are returned in the admin configured display order.
+        /// </param>
         /// <returns>Array of <see cref="HomeScreenSectionInfo"/>.</returns>
         [HttpGet("Sections")]
         [Authorize]
-        public QueryResult<HomeScreenSectionInfo> GetSectionTypes([FromQuery] string? language = null)
+        public QueryResult<HomeScreenSectionInfo> GetSectionTypes([FromQuery] string? language = null, [FromQuery] bool forUser = false)
         {
             // Todo add reading whether the section is enabled or disabled by the user.
             List<HomeScreenSectionInfo> items = new List<HomeScreenSectionInfo>();
+
+            SectionSettings[] sectionSettings = HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings;
 
             IEnumerable<IHomeScreenSection> sections = m_homeScreenManager.GetSectionTypes();
 
             foreach (IHomeScreenSection section in sections)
             {
+                SectionSettings? settings = sectionSettings.FirstOrDefault(x => x.SectionId == section.Section);
+
+                if (forUser && (settings?.HideFromUser ?? false))
+                {
+                    continue;
+                }
+
                 HomeScreenSectionInfo item = section.GetInfo();
 
                 item.ViewMode ??= SectionViewMode.Landscape;
                 item.AdminDescription ??= section.AdminDescription;
+
+                // Sections the admin hasn't configured yet sort last, mirroring the 999 default the admin page
+                // hands out to sections it sees for the first time.
+                item.OrderIndex = settings?.OrderIndex ?? 999;
 
                 if (item.DisplayText != null)
                 {
@@ -80,6 +97,11 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
                 }
 
                 items.Add(item);
+            }
+
+            if (forUser)
+            {
+                items = items.OrderBy(x => x.OrderIndex).ToList();
             }
 
             return new QueryResult<HomeScreenSectionInfo>(null, items.Count, items);
@@ -102,8 +124,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
             IEnumerable<SectionSettings> defaultEnabledSections =
                 HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => x.Enabled);
             IEnumerable<SectionSettings> adminLockedSections =
-                HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => !x.AllowUserOverride);
-            
+                HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => !x.AllowUserOverride || x.HideFromUser);
+
             return m_homeScreenManager.GetUserSettings(authenticatedUserId) ?? new ModularHomeUserSettings
             {
                 UserId = authenticatedUserId,

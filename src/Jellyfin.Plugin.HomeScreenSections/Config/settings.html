@@ -1,6 +1,6 @@
 <form id="config-page" class="configForm" style="margin: 0 auto;">
     <div class="verticalSection verticalSection-extrabottompadding">
-        <h2 class="sectionTitle" data-i18n="AdminModularHomeSettings">Modular Home  - Settings:</h2>
+        <h2 class="sectionTitle" data-i18n="UserHomeSettingsTitle">Home</h2>
 
         <div class="verticalSection verticalSection-extrabottompadding">
             <label class="checkboxContainer">
@@ -83,7 +83,7 @@
                         }
                     }).then(function (settings) {
                         ApiClient.fetch({
-                            url: ApiClient.getUrl('ModularHomeViews/Sections') + '?language=' + encodeURIComponent(uiLanguage),
+                            url: ApiClient.getUrl('ModularHomeViews/Sections') + '?forUser=true&language=' + encodeURIComponent(uiLanguage),
                             type: 'GET',
                             dataType: 'json',
                             headers: {

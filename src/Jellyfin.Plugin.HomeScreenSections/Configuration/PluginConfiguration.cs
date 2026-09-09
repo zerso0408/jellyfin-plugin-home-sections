@@ -13,6 +13,12 @@ namespace Jellyfin.Plugin.HomeScreenSections.Configuration
         
         public bool AllowUserOverride { get; set; } = true;
 
+        /// <summary>
+        /// Show the user facing settings page inside Jellyfin's own user preferences menu (replacing the
+        /// built in "Home" entry) instead of in the Plugin Pages sidebar section.
+        /// </summary>
+        public bool ReplaceHomePreferences { get; set; } = true;
+
         public string? LibreTranslateUrl { get; set; } = "";
 
         public string? LibreTranslateApiKey { get; set; } = "";
@@ -89,7 +95,13 @@ namespace Jellyfin.Plugin.HomeScreenSections.Configuration
         public bool Enabled { get; set; }
         
         public bool AllowUserOverride { get; set; }
-        
+
+        /// <summary>
+        /// Hide this section from the user facing settings page entirely. Hidden sections always follow the
+        /// admin <see cref="Enabled"/> flag; the user can neither see nor change them.
+        /// </summary>
+        public bool HideFromUser { get; set; }
+
         public int LowerLimit { get; set; }
         
         public int UpperLimit { get; set; }

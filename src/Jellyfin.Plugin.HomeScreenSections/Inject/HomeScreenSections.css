@@ -115,3 +115,8 @@
     display: flex;
     flex-direction: column;
 }
+
+/* Menu entries HSS takes over when "Show in the user settings menu" is enabled. */
+.hss-hidden-menu-entry {
+    display: none !important;
+}

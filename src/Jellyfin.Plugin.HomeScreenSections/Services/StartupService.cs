@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Globalization;
 using System.IO.Pipes;
 using System.Net.Http.Headers;
 using System.Reflection;
@@ -38,20 +39,23 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
         private readonly IApplicationPaths m_applicationPaths;
         private readonly ILibraryManager m_libraryManager;
         private readonly IServerConfigurationManager m_serverConfigurationManager;
+        private readonly ITranslationManager m_translationManager;
         private readonly ILogger<HomeScreenSectionsPlugin> m_logger;
 
         private Dictionary<string, Guid> m_registeredTransforms = new Dictionary<string, Guid>();
 
-        public StartupService(IServerApplicationHost serverApplicationHost, 
-            IApplicationPaths applicationPaths, 
+        public StartupService(IServerApplicationHost serverApplicationHost,
+            IApplicationPaths applicationPaths,
             ILibraryManager libraryManager,
             IServerConfigurationManager serverConfigurationManager,
+            ITranslationManager translationManager,
             ILogger<HomeScreenSectionsPlugin> logger)
         {
             m_serverApplicationHost = serverApplicationHost;
             m_applicationPaths = applicationPaths;
             m_libraryManager = libraryManager;
             m_serverConfigurationManager = serverConfigurationManager;
+            m_translationManager = translationManager;
             m_logger = logger;
         }
 
@@ -137,7 +141,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
 
         private void RegisterPluginPage()
         {
-            int pluginPageConfigVersion = 2;
+            int pluginPageConfigVersion = 3;
             
             Assembly? pluginPagesAssembly = AssemblyLoadContext.All.SelectMany(x => x.Assemblies).FirstOrDefault(x => x.FullName?.Contains("Jellyfin.Plugin.PluginPages") ?? false);
 
@@ -158,8 +162,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
             {
                 { "Id", typeof(HomeScreenSectionsPlugin).Namespace },
                 { "Url", $"{(supportsSubUrls ? "" : rootUrl)}/ModularHomeViews/settings" },
-                { "DisplayText", "Modular Home" },
-                { "Icon", "ballot" },
+                { "DisplayText", m_translationManager.Translate("UserHomeSettingsTitle", CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "Home") },
+                { "Icon", "home" },
                 { "Version", pluginPageConfigVersion },
                 { "IsEnabledAssembly", Assembly.GetExecutingAssembly().FullName },
                 { "IsEnabledClass", nameof(PluginInterface) },
