@@ -80,7 +80,7 @@
   "AdminReplaceHomePreferences": "Im Einstellungsmenü anzeigen",
   "AdminReplaceHomePreferencesDesc": "Die Benutzerseite anstelle des eingebauten Eintrags \"Startseite\" in das Einstellungsmenü von Jellyfin einhängen, statt sie in der Seitenleiste unter den Plugin-Einstellungen aufzulisten.",
   "AdminHideFromUser": "Vor Benutzern verbergen",
-  "AdminHideFromUserDesc": "Diese Sektion vollständig aus der Benutzer-Einstellungsseite ausblenden. Verborgene Sektionen richten sich immer nach der Einstellung \"Aktiviert\" oben.",
+  "AdminHideFromUserDesc": "Diese Sektion vollständig aus der Benutzer-Einstellungsseite ausblenden. Verborgene Sektionen richten sich immer nach der Konfiguration hier: in der Tabelle gelistet heißt für alle sichtbar, entfernt heißt für niemanden.",
   "UserHomeSettingsTitle": "Startseite",
 
   "AdminUpcomingSectionSettings": "Einstellungen für kommende Inhalte",

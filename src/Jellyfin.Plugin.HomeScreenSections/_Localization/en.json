@@ -90,7 +90,7 @@
   "AdminReplaceHomePreferences": "Show in the user settings menu",
   "AdminReplaceHomePreferencesDesc": "Put the user page into Jellyfin's own settings menu in place of the built in \"Home\" entry, instead of listing it under Plugin Settings in the sidebar.",
   "AdminHideFromUser": "Hide from users",
-  "AdminHideFromUserDesc": "Hide this section from the user settings page entirely. Hidden sections always follow the \"Enabled\" setting above.",
+  "AdminHideFromUserDesc": "Hide this section from the user settings page entirely. Hidden sections always follow the configuration here: listed in the table means shown for everyone, removed means shown for nobody.",
   "UserHomeSettingsTitle": "Home",
 
   "AdminUpcomingSectionSettings": "Upcoming Section Settings",
