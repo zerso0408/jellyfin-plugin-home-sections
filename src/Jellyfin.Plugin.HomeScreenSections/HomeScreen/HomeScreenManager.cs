@@ -192,7 +192,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen
             string pluginSettings = Path.Combine(m_applicationPaths.PluginConfigurationsPath, typeof(HomeScreenSectionsPlugin).Namespace!, c_settingsFile);
 
             IEnumerable<SectionSettings> adminLockedSections =
-                HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => !x.AllowUserOverride || x.HideFromUser);
+                HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => !x.AllowUserOverride);
             IEnumerable<SectionSettings> defaultEnabledSections =
                 HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => x.Enabled);
             
@@ -220,9 +220,9 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen
 
             if (settings != null)
             {
-                // Sections hidden from the user page are forced the same way locked ones are, otherwise saving the
-                // page (which only ever posts back the sections it rendered) would silently drop them.
-                IEnumerable<SectionSettings> forcedSectionSettings = HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => !x.AllowUserOverride || x.HideFromUser);
+                // Sections the admin removed from the section table are forced off as well, so a section a user
+                // had picked before stays gone once it is removed, even though their settings page no longer lists it.
+                IEnumerable<SectionSettings> forcedSectionSettings = HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => !x.AllowUserOverride || !x.Enabled);
 
                 foreach (SectionSettings sectionSettings in forcedSectionSettings)
                 {

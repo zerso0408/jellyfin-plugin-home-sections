@@ -104,12 +104,6 @@ namespace Jellyfin.Plugin.HomeScreenSections.Configuration
         
         public bool AllowUserOverride { get; set; }
 
-        /// <summary>
-        /// Hide this section from the user facing settings page entirely. Hidden sections always follow the
-        /// admin <see cref="Enabled"/> flag; the user can neither see nor change them.
-        /// </summary>
-        public bool HideFromUser { get; set; }
-
         public int LowerLimit { get; set; }
         
         public int UpperLimit { get; set; }

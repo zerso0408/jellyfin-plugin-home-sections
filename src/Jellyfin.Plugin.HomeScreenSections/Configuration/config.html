@@ -358,7 +358,6 @@
                         <li><strong data-i18n="AdminOrder">Order</strong>: <span data-i18n="AdminOrderDesc">Sets the display order for this section in Jellyfin. Lower numbers appear first.</span> <i data-i18n="AdminOrderNote">Note: Sections with the same number are shown in random order among themselves, and are bunched together in this table with a bar you can drag to move the whole group at once</i></li>
                         <li><span data-i18n="AdminAddRemoveDesc">Only sections listed in the table below are enabled and shown on the home screen. Use "Add Section" to bring back a removed one; use the</span> <span class="material-icons" style="font-size: 1em; vertical-align: middle;" aria-hidden="true">close</span> <span data-i18n="AdminAddRemoveDesc2">button on a row to remove it.</span></li>
                         <li><strong data-i18n="AdminUserOverride">User Override</strong>: <span data-i18n="AdminUserOverrideDesc">Let the user override this section</span></li>
-                        <li><strong data-i18n="AdminHideFromUser">Hide from users</strong>: <span data-i18n="AdminHideFromUserDesc">Hide this section from the user settings page entirely. Hidden sections always follow the configuration here: listed in the table means shown for everyone, removed means shown for nobody.</span></li>
                         <li><strong data-i18n="AdminMin">Min</strong>: <span data-i18n="AdminLowerLimitDesc">The minimum number of times this section should appear</span></li>
                         <li><strong data-i18n="AdminMax">Max</strong>: <span data-i18n="AdminUpperLimitDesc">The maximum number of times this section can appear</span></li>
                         <li><strong data-i18n="AdminViewMode">View Mode</strong>: <span data-i18n="AdminViewModeDesc">Defines the card layout used when displaying results.</span> <i data-i18n="AdminViewModeNote">If disabled, the section only supports the displayed layout.</i></li>
@@ -378,7 +377,6 @@
                             <th data-i18n="AdminSection" style="text-align: center; vertical-align: middle; padding: 8px 12px; font-weight: bold; width: 220px;">Section</th>
                             <th data-i18n="AdminOrder" style="text-align: center; vertical-align: middle; padding: 8px 12px; font-weight: bold;">Order</th>
                             <th data-i18n="AdminUserOverride" style="text-align: center; vertical-align: middle; padding: 8px 12px; font-weight: bold;">User Override</th>
-                            <th data-i18n="AdminHideFromUser" style="text-align: center; vertical-align: middle; padding: 8px 12px; font-weight: bold;">Hide from users</th>
                             <th data-i18n="AdminHideWatched" style="text-align: center; vertical-align: middle; padding: 8px 12px; font-weight: bold;">Hide Watched</th>
                             <th data-i18n="AdminMin" style="text-align: center; vertical-align: middle; padding: 8px 12px; font-weight: bold;">Min</th>
                             <th data-i18n="AdminMax" style="text-align: center; vertical-align: middle; padding: 8px 12px; font-weight: bold;">Max</th>
@@ -423,16 +421,6 @@
                     </span>
                 </label>
             </td>
-            <td style="text-align: center; vertical-align: middle; padding: 8px 12px;">
-                <label style="width: 0;" class="emby-checkbox-label">
-                    <input data-id="chkSectionHideFromUser" type="checkbox" is="emby-checkbox" data-embycheckbox="true" class="emby-checkbox">
-                    <span class="checkboxLabel"></span>
-                    <span class="checkboxOutline">
-                        <span class="material-icons checkboxIcon checkboxIcon-checked check" aria-hidden="true"></span>
-                        <span class="material-icons checkboxIcon checkboxIcon-unchecked " aria-hidden="true"></span>
-                    </span>
-                </label>
-            </td>
                         <td style="text-align: center; vertical-align: middle; padding: 8px 12px;">
                 <label style="width: 0;" class="emby-checkbox-label">
                     <input data-id="chkHideWatchedItems" type="checkbox" is="emby-checkbox" data-embycheckbox="true" class="emby-checkbox">
@@ -469,7 +457,7 @@
             </td>
         </tr>
         <tr data-id="pluginConfigurationOptionsWrapper" style="display: none;" class="hssPluginOptionsWrapperRow">
-            <td colspan="11" class="hssPluginOptionsCell">
+            <td colspan="10" class="hssPluginOptionsCell">
                 <table class="hssPluginOptionsTable">
                     <tbody data-id="pluginConfigurationOptionsContainer"></tbody>
                 </table>
@@ -705,7 +693,6 @@
                     });
                 }
                 template.querySelector('[data-id=chkSectionUserOverrideAllowed]').checked = sectionConfig.AllowUserOverride;
-                template.querySelector('[data-id=chkSectionHideFromUser]').checked = sectionConfig.HideFromUser;
                 template.querySelector('[data-id=txtSectionMinLimit]').value = sectionConfig.LowerLimit;
                 template.querySelector('[data-id=txtSectionMaxLimit]').value = sectionConfig.UpperLimit;
                 const orderInput = template.querySelector('[data-id=txtOrderIndex]');
@@ -832,7 +819,6 @@
                     SectionId: row.querySelector('[data-id=hiddenSectionId]').value,
                     Enabled: enabled,
                     AllowUserOverride: row.querySelector('[data-id=chkSectionUserOverrideAllowed]').checked,
-                    HideFromUser: row.querySelector('[data-id=chkSectionHideFromUser]').checked,
                     LowerLimit: row.querySelector('[data-id=txtSectionMinLimit]').value,
                     UpperLimit: row.querySelector('[data-id=txtSectionMaxLimit]').value,
                     OrderIndex: row.querySelector('[data-id=txtOrderIndex]').value,
@@ -1634,7 +1620,6 @@
                                         SectionId: sectionType.Section,
                                         Enabled: true,
                                         AllowUserOverride: true,
-                                        HideFromUser: false,
                                         LowerLimit: 1,
                                         UpperLimit: sectionType.Limit,
                                         ViewMode: sectionType.ViewMode,

@@ -56,8 +56,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
         /// </summary>
         /// <param name="language">Optional language code for translating section display names.</param>
         /// <param name="forUser">
-        /// When <c>true</c> the list is meant for the user facing settings page: sections the admin marked as
-        /// hidden are left out and the remaining ones are returned in the admin configured display order.
+        /// When <c>true</c> the list is meant for the user facing settings page: sections the admin removed from
+        /// the section table are left out and the remaining ones are returned in the admin configured display order.
         /// </param>
         /// <returns>Array of <see cref="HomeScreenSectionInfo"/>.</returns>
         [HttpGet("Sections")]
@@ -75,7 +75,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
             {
                 SectionSettings? settings = sectionSettings.FirstOrDefault(x => x.SectionId == section.Section);
 
-                if (forUser && (settings?.HideFromUser ?? false))
+                if (forUser && settings is { Enabled: false })
                 {
                     continue;
                 }
@@ -124,7 +124,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
             IEnumerable<SectionSettings> defaultEnabledSections =
                 HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => x.Enabled);
             IEnumerable<SectionSettings> adminLockedSections =
-                HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => !x.AllowUserOverride || x.HideFromUser);
+                HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings.Where(x => !x.AllowUserOverride);
 
             return m_homeScreenManager.GetUserSettings(authenticatedUserId) ?? new ModularHomeUserSettings
             {
