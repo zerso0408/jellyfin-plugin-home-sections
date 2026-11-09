@@ -164,6 +164,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
 
             obj.UserId = authenticatedUserId;
             m_homeScreenManager.UpdateUserSettings(authenticatedUserId, obj);
+            HomeScreenSectionsPlugin.InvalidateSectionCaches(authenticatedUserId);
 
             return Ok();
         }

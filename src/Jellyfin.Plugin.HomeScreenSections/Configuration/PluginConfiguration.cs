@@ -78,6 +78,12 @@ namespace Jellyfin.Plugin.HomeScreenSections.Configuration
         public int ImageJpegQuality { get; set; } = 85;
 
         public SectionSettings[] SectionSettings { get; set; } = Array.Empty<SectionSettings>();
+
+        /// <summary>
+        /// Ids of plugin-registered sections whose "enabled by default" row was already set up once. Such a
+        /// section never touches its row again, so the admin can change or remove it for good.
+        /// </summary>
+        public string[] AutoEnabledSectionIds { get; set; } = Array.Empty<string>();
     }
 
     public enum SectionViewMode

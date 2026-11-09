@@ -13,7 +13,13 @@ namespace Jellyfin.Plugin.HomeScreenSections.Library
         void RegisterResultsDelegate<T>() where T : IHomeScreenSection;
 
         void RegisterResultsDelegate<T>(T handler) where T : IHomeScreenSection;
-        
+
+        /// <summary>
+        /// Removes a section another plugin registered through <see cref="PluginInterface"/>. Built-in sections
+        /// can't be removed. Returns true if a section was removed.
+        /// </summary>
+        bool UnregisterPluginSection(string section);
+
         IEnumerable<IHomeScreenSection> GetSectionTypes();
         
         IHomeScreenSection? GetSection(string sectionName);

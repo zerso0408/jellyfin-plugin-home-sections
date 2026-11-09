@@ -95,9 +95,35 @@ namespace Jellyfin.Plugin.HomeScreenSections
                 {
                     pluginConfig.CacheBustCounter = currentConfig.CacheBustCounter;
                 }
+
+                // The config page builds a fresh object without this internal list. Losing it would let plugin
+                // sections set their default row up again and undo the admin's changes, so keep both.
+                pluginConfig.AutoEnabledSectionIds = (pluginConfig.AutoEnabledSectionIds ?? Array.Empty<string>())
+                    .Union(currentConfig.AutoEnabledSectionIds ?? Array.Empty<string>())
+                    .ToArray();
             }
 
             base.UpdateConfiguration(configuration);
+
+            // Enabled sections, order and view modes may have changed.
+            InvalidateSectionCaches();
+        }
+
+        /// <summary>
+        /// Makes the home screen pick up changed sections or settings on the next request, for one user or for
+        /// everyone. Never throws, so a failure here can't break saving.
+        /// </summary>
+        internal static void InvalidateSectionCaches(Guid? userId = null)
+        {
+            try
+            {
+                (Instance?.ServiceProvider?.GetService(typeof(Services.HomeScreenSectionService)) as Services.HomeScreenSectionService)
+                    ?.InvalidateUserCaches(userId);
+            }
+            catch (Exception)
+            {
+                // Worst case the old sections stay until the cache expires on its own.
+            }
         }
 
         /// <summary>

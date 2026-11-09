@@ -228,3 +228,17 @@ When your section results method is invoked you will receive an object represent
 The `/HomeScreen/Sections`, `/HomeScreen/Section/{sectionType}` and `/ModularHomeViews/UserSettings` endpoints require authentication as an existing user. Clients can continue sending `userId`, but it must match the authenticated user, including for administrators; a different ID returns HTTP 403. Omitting `userId` from `/HomeScreen/Sections` or `GET /ModularHomeViews/UserSettings` uses the authenticated user. Section results handlers receive that user in `UserId`.
 
 You must make sure that your section results method returns a `QueryResult<BaseItemDto>`.
+
+#### Fork additions (`PluginInterface.ApiVersion` 2)
+
+Check for these with `pluginInterfaceType.GetProperty("ApiVersion")` (missing on older versions) or by looking for the `UnregisterSection` method.
+
+* **Registering again** with the same `id` replaces the section (new title, new results class), and the cached home screens are rebuilt.
+* **`"enabledByDefault": true`** in the payload: the first time this `id` is registered it gets an enabled row in the admin section table, at the end. Without a row a section is never shown.
+* **`"lockForUsers": true`** (with `enabledByDefault`): that row also has "Allow User Override" off, so the section shows for every user, including users who saved their own home settings before it existed.
+  Both are applied **once per section id** (remembered in `AutoEnabledSectionIds`). After that the row belongs to the admin; changing or removing it sticks.
+* **`UnregisterSection(string id)`** removes a section your plugin registered (built-in sections can't be removed), e.g. when your own admin switches it off. The admin's row is kept, so the section returns with the same settings if it is registered again.
+
+```csharp
+pluginInterfaceType.GetMethod("UnregisterSection", new[] { typeof(string) })?.Invoke(null, new object?[] { "my-section-id" });
+```

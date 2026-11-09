@@ -1,5 +1,6 @@
 using System.Reflection;
 using Jellyfin.Plugin.HomeScreenSections.Data;
+using Jellyfin.Plugin.HomeScreenSections.Helpers;
 using Jellyfin.Plugin.HomeScreenSections.HomeScreen;
 using Jellyfin.Plugin.HomeScreenSections.JellyfinVersionSpecific;
 using Jellyfin.Plugin.HomeScreenSections.Library;
@@ -7,6 +8,7 @@ using Jellyfin.Plugin.HomeScreenSections.Services;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.HomeScreenSections
@@ -31,6 +33,10 @@ namespace Jellyfin.Plugin.HomeScreenSections
             serviceCollection.AddSingleton<UserSectionsDataCache>();
             serviceCollection.AddSingleton<PerUserComputedStatsCache>();
             serviceCollection.AddSingleton<ITranslationManager, TranslationManager>();
+
+            // Feeds the Streamyfin app's home screen from Home Screen Sections ("Override Streamyfin Home").
+            serviceCollection.AddSingleton<StreamyfinConfigFilter>();
+            serviceCollection.Configure<MvcOptions>(options => options.Filters.AddService<StreamyfinConfigFilter>());
             serviceCollection.AddSingleton<IHomeScreenManager, HomeScreenManager>(services =>
             {
                 IApplicationPaths appPaths = services.GetRequiredService<IApplicationPaths>();

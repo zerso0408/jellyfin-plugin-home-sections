@@ -71,6 +71,87 @@ namespace Jellyfin.Plugin.HomeScreenSections
                         return new QueryResult<BaseItemDto>();
                     }
                 });
+
+                if (payload.EnabledByDefault == true)
+                {
+                    // Saves the config through UpdateConfiguration, which also clears the section caches.
+                    ApplyDefaultSectionSettings(payload);
+                }
+
+                // Another plugin added or changed a section (e.g. after saving its settings).
+                HomeScreenSectionsPlugin.InvalidateSectionCaches();
+            }
+        }
+
+        /// <summary>
+        /// Version of this interface, so other plugins can tell what they may use:
+        /// 1 = <see cref="RegisterSection"/> only;
+        /// 2 = adds the "enabledByDefault" / "lockForUsers" payload options and <see cref="UnregisterSection"/>.
+        /// </summary>
+        public static int ApiVersion => 2;
+
+        /// <summary>
+        /// Removes a section that was added with <see cref="RegisterSection"/>, e.g. when the other plugin's admin
+        /// switched it off. Built-in sections can't be removed. The admin's row for it in the section table is kept,
+        /// so it comes back with the same settings if it is registered again.
+        /// </summary>
+        /// <returns>True if a section was removed.</returns>
+        public static bool UnregisterSection(string sectionId)
+        {
+            IHomeScreenManager homeScreenManager = HomeScreenSectionsPlugin.Instance.ServiceProvider.GetRequiredService<IHomeScreenManager>();
+
+            bool removed = homeScreenManager.UnregisterPluginSection(sectionId);
+            if (removed)
+            {
+                HomeScreenSectionsPlugin.InvalidateSectionCaches();
+            }
+
+            return removed;
+        }
+
+        private static readonly object s_configLock = new object();
+
+        /// <summary>
+        /// First registration of a section asking to be on by default: give it an enabled row in the section table
+        /// (at the end), with "Allow User Override" off if asked. Happens once per section id; afterwards the row
+        /// belongs to the admin, who can change or remove it without it coming back.
+        /// </summary>
+        private static void ApplyDefaultSectionSettings(SectionRegisterPayload payload)
+        {
+            lock (s_configLock)
+            {
+                PluginConfiguration config = HomeScreenSectionsPlugin.Instance.Configuration;
+
+                if (config.AutoEnabledSectionIds.Contains(payload.Id))
+                {
+                    return;
+                }
+
+                List<SectionSettings> rows = config.SectionSettings.ToList();
+                SectionSettings? row = rows.FirstOrDefault(x => x.SectionId == payload.Id);
+
+                if (row == null)
+                {
+                    row = new SectionSettings
+                    {
+                        SectionId = payload.Id,
+                        LowerLimit = 1,
+                        UpperLimit = Math.Max(1, payload.Limit ?? 1),
+                        OrderIndex = rows.Count == 0 ? 0 : rows.Max(x => x.OrderIndex) + 1
+                    };
+                    rows.Add(row);
+                }
+
+                row.Enabled = true;
+                if (payload.LockForUsers == true)
+                {
+                    row.AllowUserOverride = false;
+                }
+
+                config.SectionSettings = rows.ToArray();
+                config.AutoEnabledSectionIds = config.AutoEnabledSectionIds.Append(payload.Id).ToArray();
+
+                HomeScreenSectionsPlugin.Instance.UpdateConfiguration(config);
             }
         }
 

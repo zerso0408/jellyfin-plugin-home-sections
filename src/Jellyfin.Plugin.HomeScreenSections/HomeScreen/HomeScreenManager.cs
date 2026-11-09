@@ -106,23 +106,32 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen
         /// <inheritdoc/>
         public IEnumerable<IHomeScreenSection> GetSectionTypes()
         {
-            return m_delegates.Values;
+            // A snapshot: other plugins can register or remove sections while a home screen is being built.
+            lock (m_delegates)
+            {
+                return m_delegates.Values.ToArray();
+            }
         }
 
         public IHomeScreenSection? GetSection(string sectionName)
         {
-            return m_delegates.GetValueOrDefault(sectionName);
+            lock (m_delegates)
+            {
+                return m_delegates.GetValueOrDefault(sectionName);
+            }
         }
 
         /// <inheritdoc/>
         public QueryResult<BaseItemDto> InvokeResultsDelegate(string key, HomeScreenSectionPayload payload, IQueryCollection queryCollection)
         {
-            if (m_delegates.ContainsKey(key))
+            IHomeScreenSection? handler;
+            lock (m_delegates)
             {
-                return m_delegates[key].GetResults(payload, queryCollection);
+                handler = m_delegates.GetValueOrDefault(key);
             }
 
-            return new QueryResult<BaseItemDto>(Array.Empty<BaseItemDto>());
+            // Run the section outside the lock: it can be slow, and must not block registrations.
+            return handler?.GetResults(payload, queryCollection) ?? new QueryResult<BaseItemDto>(Array.Empty<BaseItemDto>());
         }
 
         /// <inheritdoc/>
@@ -137,7 +146,21 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen
         {
             if (handler.Section != null)
             {
-                m_delegates[handler.Section] = handler;
+                lock (m_delegates)
+                {
+                    m_delegates[handler.Section] = handler;
+                }
+            }
+        }
+
+        /// <inheritdoc/>
+        public bool UnregisterPluginSection(string section)
+        {
+            lock (m_delegates)
+            {
+                return m_delegates.TryGetValue(section, out IHomeScreenSection? handler)
+                    && handler is PluginDefinedSection
+                    && m_delegates.Remove(section);
             }
         }
 
@@ -147,13 +170,16 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen
 
             if (handler.Section != null)
             {
-                if (!m_delegates.ContainsKey(handler.Section))
+                lock (m_delegates)
                 {
-                    m_delegates.Add(handler.Section, handler);
-                }
-                else
-                {
-                    throw new Exception($"Section type '{handler.Section}' has already been registered to type '{m_delegates[handler.Section].GetType().FullName}'.");
+                    if (!m_delegates.ContainsKey(handler.Section))
+                    {
+                        m_delegates.Add(handler.Section, handler);
+                    }
+                    else
+                    {
+                        throw new Exception($"Section type '{handler.Section}' has already been registered to type '{m_delegates[handler.Section].GetType().FullName}'.");
+                    }
                 }
             }
         }

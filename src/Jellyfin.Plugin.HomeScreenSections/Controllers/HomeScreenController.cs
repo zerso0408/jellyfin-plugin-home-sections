@@ -292,11 +292,20 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
             [FromRoute] string sectionType,
             [FromQuery, Required] Guid userId,
             [FromQuery] string? additionalData,
-            [FromQuery] string? language)
+            [FromQuery] string? language,
+            [FromQuery] int? startIndex = null)
         {
             if (!UserAuthorizationHelper.TryGetUserId(User, m_userManager, userId, out Guid authenticatedUserId))
             {
                 return Forbid();
+            }
+
+            // Sections always return their whole row in one go. Clients that page (the Streamyfin app asks for
+            // startIndex=0, 10, 20, ... until a page comes back short) would otherwise get the same items again
+            // on every page, so every page after the first is empty.
+            if (startIndex > 0)
+            {
+                return new QueryResult<BaseItemDto>(Array.Empty<BaseItemDto>());
             }
 
             HomeScreenSectionPayload payload = new HomeScreenSectionPayload
@@ -351,7 +360,10 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
                     return JsonConvert.DeserializeObject<QueryResult<BaseItemDto>>(responseMessage.Content.ReadAsStringAsync().GetAwaiter().GetResult()) ?? new QueryResult<BaseItemDto>();
                 }
             });
-            
+
+            // A plugin added or changed a section.
+            HomeScreenSectionsPlugin.InvalidateSectionCaches();
+
             return Ok();
         }
 

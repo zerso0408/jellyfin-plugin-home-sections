@@ -286,6 +286,51 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
             return info;
         }
 
+        /// <summary>
+        /// Goes up by one every time the cached section lists are invalidated, so other caches built from them
+        /// (like the Streamyfin home) can tell they are out of date.
+        /// </summary>
+        public int CacheGeneration => m_cacheGeneration;
+
+        private int m_cacheGeneration;
+
+        /// <summary>
+        /// Drops the cached section lists of one user, or of every user when <paramref name="userId"/> is null, so
+        /// the next home screen request builds them again. Without this a changed setting only shows up once the
+        /// user leaves the home screen alone for an hour, because every request extends the cache by an hour.
+        /// </summary>
+        public void InvalidateUserCaches(Guid? userId = null)
+        {
+            // Requests can still be running with these page hashes, and they read the cache without checks.
+            // So first unlink the hashes from their user (no new request will find or accept them any more),
+            // then delete the data once those requests are surely done.
+            Guid[] pageHashes = m_dataCache.PageHashOwnerIds
+                .Where(x => userId == null || x.Value == userId)
+                .Select(x => x.Key)
+                .ToArray();
+
+            foreach (Guid pageHash in pageHashes)
+            {
+                m_dataCache.PageHashOwnerIds.TryRemove(pageHash, out _);
+            }
+
+            Interlocked.Increment(ref m_cacheGeneration);
+
+            if (pageHashes.Length == 0)
+            {
+                return;
+            }
+
+            _ = Task.Delay(TimeSpan.FromMinutes(2)).ContinueWith(delayTask =>
+            {
+                foreach (Guid pageHash in pageHashes)
+                {
+                    m_dataCache.Cache.TryRemove(pageHash, out _);
+                    m_dataCache.PageHashExpiry.TryRemove(pageHash, out _);
+                }
+            }, TaskScheduler.Default);
+        }
+
         private async Task ClearExpiredUserCaches(Guid userId)
         {
             await Task.Yield();
