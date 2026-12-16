@@ -98,9 +98,35 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
 
             if (seriesIds.Count == 0) return lookup;
 
-            // Query recent played episodes for each series
+            // One query for every series instead of one each: with a query per series the row took about a second
+            // on the server, against a fifth of that for Continue Watching and Next Up together. Newest first,
+            // so the first episode met of a series is its last played one. A series binged past the limit falls
+            // back to a query of its own below.
+            IReadOnlyList<BaseItem> playedEpisodes = m_libraryManager.GetItemList(new InternalItemsQuery(user)
+            {
+                AncestorIds = seriesIds.ToArray(),
+                IncludeItemTypes = new[] { BaseItemKind.Episode },
+                IsPlayed = true,
+                OrderBy = new[] { (ItemSortBy.DatePlayed, SortOrder.Descending) },
+                Limit = seriesIds.Count * 10
+            });
+
+            foreach (BaseItem item in playedEpisodes)
+            {
+                if (item is not Episode episode || lookup.ContainsKey(episode.SeriesId) || !seriesIds.Contains(episode.SeriesId))
+                {
+                    continue;
+                }
+
+                DateTime? lastPlayedDate = m_userDataManager.GetUserData(user, episode)?.LastPlayedDate;
+                if (lastPlayedDate != null)
+                {
+                    lookup[episode.SeriesId] = lastPlayedDate.Value;
+                }
+            }
+
             // Limit 2: most recent + fallback in case first lacks LastPlayedDate
-            foreach (Guid seriesId in seriesIds)
+            foreach (Guid seriesId in seriesIds.Where(x => !lookup.ContainsKey(x)))
             {
                 IReadOnlyList<BaseItem> recentEpisodes = m_libraryManager.GetItemList(new InternalItemsQuery(user)
                 {
@@ -111,14 +137,13 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
                     Limit = 2
                 });
 
-                // Find the first episode with a valid LastPlayedDate
                 foreach (BaseItem episode in recentEpisodes)
                 {
                     DateTime? lastPlayedDate = m_userDataManager.GetUserData(user, episode)?.LastPlayedDate;
                     if (lastPlayedDate != null)
                     {
                         lookup[seriesId] = lastPlayedDate.Value;
-                        break;  // Found it, move to next series
+                        break;
                     }
                 }
             }
