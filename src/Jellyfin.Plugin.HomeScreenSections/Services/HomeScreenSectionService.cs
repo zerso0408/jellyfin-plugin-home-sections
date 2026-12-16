@@ -183,9 +183,10 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
 
             List<IHomeScreenSection> sectionTypes = m_homeScreenManager.GetSectionTypes().Where(x => settings?.EnabledSections.Contains(x.Section ?? string.Empty) ?? false).ToList();
 
-            IGrouping<int, SectionSettings>[] groupedOrderedSections = HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings
-                .OrderBy(x => x.OrderIndex)
-                .GroupBy(x => x.OrderIndex)
+            IGrouping<int, SectionSettings>[] groupedOrderedSections = UserSectionOrder
+                .Apply(HomeScreenSectionsPlugin.Instance.Configuration.SectionSettings, settings?.SectionOrder)
+                .OrderBy(x => x.Order)
+                .GroupBy(x => x.Order, x => x.Settings)
                 .ToArray();
 
             UserSectionsData? userSectionsData = null;

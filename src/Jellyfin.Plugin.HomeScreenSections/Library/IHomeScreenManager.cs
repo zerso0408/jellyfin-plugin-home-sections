@@ -123,6 +123,13 @@ namespace Jellyfin.Plugin.HomeScreenSections.Library
         public List<string> LockedSections { get; set; } = new List<string>();
         
         public List<string> DefaultEnabledSections { get; set; } = new List<string>();
+
+        /// <summary>
+        /// The user's own order of the sections, by section id, first to last. Null or empty keeps the admin's
+        /// order. Sections not in it (added after the user sorted) follow the listed ones in the admin's order.
+        /// A client that does not send it leaves the stored order as it was.
+        /// </summary>
+        public List<string>? SectionOrder { get; set; }
     }
 
     public static class HomeScreenSectionExtensions

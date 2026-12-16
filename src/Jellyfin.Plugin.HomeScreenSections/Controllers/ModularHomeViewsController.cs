@@ -163,6 +163,10 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
             }
 
             obj.UserId = authenticatedUserId;
+
+            // The web client's settings page knows nothing of the user's order; keep it when the order isn't sent.
+            obj.SectionOrder ??= m_homeScreenManager.GetUserSettings(authenticatedUserId)?.SectionOrder;
+
             m_homeScreenManager.UpdateUserSettings(authenticatedUserId, obj);
             HomeScreenSectionsPlugin.InvalidateSectionCaches(authenticatedUserId);
 
