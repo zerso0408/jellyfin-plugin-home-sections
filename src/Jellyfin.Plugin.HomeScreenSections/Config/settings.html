@@ -11,6 +11,7 @@
 
         <div class="verticalSection verticalSection-extrabottompadding">
             <h3 data-i18n="AdminEnabledSections">Enabled Sections</h3>
+            <div class="fieldDescription" data-i18n="UserSectionsOrderHint">Use the arrows to put the sections in your own order.</div>
             <div id="enabledSections">
             </div>
         </div>
@@ -33,9 +34,124 @@
                 var uiLanguage = document.documentElement.lang || navigator.language || 'en';
                 var pageTranslations = {};
                 var allowUserToggleModularHome = false;
+                var sectionsLoaded = false;
 
-                // Translate static page elements
-                ApiClient.fetch({
+                // Home Sections Plus registers one section per season, each empty outside its season. They share
+                // one row here, as in the JellyMax app: it turns them all on or off and moves them together.
+                var EVENT_SECTION_PREFIX = 'hsp-season-';
+
+                function translate(key, fallback) {
+                    return pageTranslations[key] || fallback;
+                }
+
+                // The sections as the user sees them: the ones they ordered in their order, the rest after them in
+                // the admin's (the list arrives in the admin's order). Mirrors UserSectionOrder.Apply.
+                function orderForUser(sections, userOrder) {
+                    var positions = {};
+                    var count = 0;
+                    (userOrder || []).forEach(function (id) {
+                        if (!Object.prototype.hasOwnProperty.call(positions, id)) {
+                            positions[id] = count++;
+                        }
+                    });
+                    return sections
+                        .filter(function (section) { return !!section.Section; })
+                        .map(function (section, arrival) {
+                            var order = Object.prototype.hasOwnProperty.call(positions, section.Section)
+                                ? positions[section.Section]
+                                : count + Math.max(0, section.OrderIndex || 0);
+                            return { section: section, arrival: arrival, order: order };
+                        })
+                        .sort(function (a, b) { return a.order - b.order || a.arrival - b.arrival; })
+                        .map(function (entry) { return entry.section; });
+                }
+
+                function renderSections(sections, settings, hssMeta) {
+                    var enabled = settings.EnabledSections || [];
+                    var locked = settings.LockedSections || [];
+                    var defaults = settings.DefaultEnabledSections || [];
+
+                    // A section the user cannot change shows, and keeps, the admin's default.
+                    function member(id) {
+                        var isLocked = !hssMeta.AllowUserOverride || locked.includes(id);
+                        return { id: id, locked: isLocked, on: isLocked ? defaults.includes(id) : enabled.includes(id) };
+                    }
+
+                    var rows = [];
+                    var events = null;
+                    sections.forEach(function (section) {
+                        var m = member(section.Section);
+                        if (section.Section.indexOf(EVENT_SECTION_PREFIX) !== 0) {
+                            rows.push({ title: section.DisplayText || section.Section, members: [m] });
+                            return;
+                        }
+                        // The Events row takes the place of the first season.
+                        if (!events) {
+                            events = { title: translate('UserSectionsEvents', 'Events'), members: [], isEvents: true };
+                            rows.push(events);
+                        }
+                        events.members.push(m);
+                    });
+
+                    var html = '';
+                    rows.forEach(function (row) {
+                        // Locked only when every section it stands for is; on when any is.
+                        var disabled = row.members.every(function (m) { return m.locked; });
+                        var checked = row.members.some(function (m) { return m.on; });
+                        var title = escapeHtml(row.title);
+                        if (row.isEvents) {
+                            title += ' <span class="fieldDescription">(' + row.members.length + ')</span>';
+                        }
+
+                        html += '<div class="sectionOrderRow" style="display: flex; align-items: center;" data-members="' + escapeHtml(JSON.stringify(row.members)) + '">';
+                        html += '<label class="checkboxContainer" style="flex: 1; margin-bottom: 0;' + (disabled ? ' opacity: 0.5;' : '') + '">';
+                        html += '<input ' + (disabled ? 'disabled="true"' : '') + ' is="emby-checkbox" type="checkbox" class="sectionEnabledCheckbox" ' + (checked ? 'checked' : '') + ' />';
+                        html += '<span>' + title + '</span>';
+                        html += '</label>';
+                        html += '<button is="paper-icon-button-light" type="button" class="btnSectionUp" title="' + escapeHtml(translate('UserSectionsMoveUp', 'Move up')) + '"><span class="material-icons keyboard_arrow_up" aria-hidden="true"></span></button>';
+                        html += '<button is="paper-icon-button-light" type="button" class="btnSectionDown" title="' + escapeHtml(translate('UserSectionsMoveDown', 'Move down')) + '"><span class="material-icons keyboard_arrow_down" aria-hidden="true"></span></button>';
+                        html += '</div>';
+                    });
+
+                    var elem = document.querySelector('#enabledSections');
+                    elem.innerHTML = html;
+                    sectionsLoaded = true;
+                    updateMoveButtons(elem);
+                }
+
+                function updateMoveButtons(list) {
+                    var rows = list.querySelectorAll('.sectionOrderRow');
+                    rows.forEach(function (row, index) {
+                        row.querySelector('.btnSectionUp').disabled = index === 0;
+                        row.querySelector('.btnSectionDown').disabled = index === rows.length - 1;
+                    });
+                }
+
+                document.querySelector('#enabledSections').addEventListener('click', function (e) {
+                    var button = e.target.closest('.btnSectionUp, .btnSectionDown');
+                    if (!button) {
+                        return;
+                    }
+                    var row = button.closest('.sectionOrderRow');
+                    var list = row.parentElement;
+                    if (button.classList.contains('btnSectionUp')) {
+                        if (row.previousElementSibling) {
+                            list.insertBefore(row, row.previousElementSibling);
+                        }
+                    } else if (row.nextElementSibling) {
+                        list.insertBefore(row.nextElementSibling, row);
+                    }
+                    updateMoveButtons(list);
+                    // Keep the focus on the arrow that moved, so the row can be moved again from the keyboard or remote.
+                    if (!button.disabled) {
+                        button.focus();
+                    } else {
+                        (button.classList.contains('btnSectionUp') ? row.querySelector('.btnSectionDown') : row.querySelector('.btnSectionUp')).focus();
+                    }
+                });
+
+                // Translate static page elements. The section list waits for it, for the Events row and the arrows.
+                var translationsLoaded = ApiClient.fetch({
                     url: ApiClient.getUrl('ModularHomeViews/Translations') + '?language=' + encodeURIComponent(uiLanguage),
                     type: 'GET',
                     dataType: 'json',
@@ -95,37 +211,9 @@
                                 accept: 'application/json'
                             }
                         }).then(function (response) {
-                            if (response.TotalRecordCount > 0) {
-
-                                let html = '';
-                                for (let i = 0; i < response.TotalRecordCount; ++i) {
-                                    let section = response.Items[i];
-
-                                    let disabled = !hssMeta.AllowUserOverride;
-                                    let checked = false;
-                                    if (settings.EnabledSections.includes(section.Section)) {
-                                        checked = true;
-                                    }
-
-                                    if (!disabled) {
-                                        if (settings.LockedSections.includes(section.Section)) {
-                                            disabled = true;
-                                        }
-                                    }
-
-                                    if (disabled) {
-                                        checked = settings.DefaultEnabledSections.includes(section.Section);
-                                    }
-
-                                    html += '<label class="checkboxContainer" style="' + (disabled ? 'opacity: 0.5;' : '') + '">';
-                                    html += '<input ' + (disabled ? 'disabled="true"' : '') + ' is="emby-checkbox" type="checkbox" class="sectionEnabledCheckbox" data-section="' + escapeHtml(section.Section) + '" ' + (checked ? 'checked' : '') + ' />';
-                                    html += '<span>' + escapeHtml(section.DisplayText) + '</span>';
-                                    html += '</label>';
-                                }
-
-                                let elem = document.querySelector('#enabledSections');
-                                elem.innerHTML = html;
-                            }
+                            translationsLoaded.then(function () {
+                                renderSections(orderForUser(response.Items || [], settings.SectionOrder), settings, hssMeta);
+                            });
                         });
                     });
                 });
@@ -147,15 +235,20 @@
                             EnabledSections: []
                         };
 
-                        let checkboxes = document.querySelectorAll('.sectionEnabledCheckbox');
-
-                        checkboxes.forEach(function (checkbox) {
-                            let sectionId = checkbox.getAttribute('data-section');
-
-                            if (checkbox.checked) {
-                                data.EnabledSections.push(sectionId);
-                            }
-                        });
+                        // Without the list a save would turn every section off. Without SectionOrder the
+                        // server keeps the stored order.
+                        if (sectionsLoaded) {
+                            data.SectionOrder = [];
+                            document.querySelectorAll('#enabledSections .sectionOrderRow').forEach(function (row) {
+                                let checked = row.querySelector('.sectionEnabledCheckbox').checked;
+                                JSON.parse(row.getAttribute('data-members')).forEach(function (m) {
+                                    data.SectionOrder.push(m.id);
+                                    if (m.locked ? m.on : checked) {
+                                        data.EnabledSections.push(m.id);
+                                    }
+                                });
+                            });
+                        }
 
                         ApiClient.ajax({
                             url: ApiClient.getUrl('ModularHomeViews/UserSettings'),

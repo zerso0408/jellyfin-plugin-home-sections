@@ -242,5 +242,9 @@
   "AdminRecentlyAddedShowsItemTypeDropdown": "Elementtyp",
   "AdminRecentlyAddedShowsItemTypeDropdown_Desc": "Welche Art von Elementen soll angezeigt werden?",
   "AdminRecentlyAddedShowsItemTypeDropdown_shows": "Serien",
-  "AdminRecentlyAddedShowsItemTypeDropdown_episodes": "Episoden"
+  "AdminRecentlyAddedShowsItemTypeDropdown_episodes": "Episoden",
+  "UserSectionsEvents": "Events",
+  "UserSectionsOrderHint": "Mit den Pfeilen legst du deine eigene Reihenfolge fest.",
+  "UserSectionsMoveUp": "Nach oben",
+  "UserSectionsMoveDown": "Nach unten"
 }

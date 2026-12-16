@@ -244,5 +244,9 @@
   "AdminRecentlyAddedShowsItemTypeDropdown": "Item Type",
   "AdminRecentlyAddedShowsItemTypeDropdown_Desc": "What type of item do you want to display?",
   "AdminRecentlyAddedShowsItemTypeDropdown_shows": "Shows",
-  "AdminRecentlyAddedShowsItemTypeDropdown_episodes": "Episodes"
+  "AdminRecentlyAddedShowsItemTypeDropdown_episodes": "Episodes",
+  "UserSectionsEvents": "Events",
+  "UserSectionsOrderHint": "Use the arrows to put the sections in your own order.",
+  "UserSectionsMoveUp": "Move up",
+  "UserSectionsMoveDown": "Move down"
 }
