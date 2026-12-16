@@ -293,11 +293,38 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
             [FromQuery, Required] Guid userId,
             [FromQuery] string? additionalData,
             [FromQuery] string? language,
-            [FromQuery] int? startIndex = null)
+            [FromQuery] int? startIndex = null,
+            [FromQuery] int? pageStart = null,
+            [FromQuery] int? pageSize = null)
         {
             if (!UserAuthorizationHelper.TryGetUserId(User, m_userManager, userId, out Guid authenticatedUserId))
             {
                 return Forbid();
+            }
+
+            // The web client loads long rows page by page (pageStart/pageSize) as the user scrolls sideways.
+            // The section is computed once for the first page; later pages are cut from the cached result.
+            if (pageSize > 0)
+            {
+                int size = Math.Min(pageSize.Value, 200);
+                int start = Math.Max(pageStart ?? 0, 0);
+                string cacheKey = GetSectionPageCacheKey(authenticatedUserId, sectionType);
+
+                IReadOnlyList<BaseItemDto>? allItems = start > 0 ? SectionPageCache.Get(cacheKey) : null;
+                if (allItems == null)
+                {
+                    QueryResult<BaseItemDto> full = m_homeScreenManager.InvokeResultsDelegate(sectionType, new HomeScreenSectionPayload
+                    {
+                        UserId = authenticatedUserId,
+                        AdditionalData = additionalData
+                    }, Request.Query);
+
+                    allItems = full.Items ?? Array.Empty<BaseItemDto>();
+                    SectionPageCache.Set(cacheKey, allItems);
+                }
+
+                BaseItemDto[] pageItems = allItems.Skip(start).Take(size).ToArray();
+                return new QueryResult<BaseItemDto>(start, allItems.Count, pageItems);
             }
 
             // Sections always return their whole row in one go. Clients that page (the Streamyfin app asks for
@@ -315,6 +342,22 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
             };
 
             return m_homeScreenManager.InvokeResultsDelegate(sectionType, payload, Request.Query);
+        }
+
+        private string GetSectionPageCacheKey(Guid userId, string sectionType)
+        {
+            // Everything that can change a section's result is in the query string, except the paging values.
+            // NextUpDateCutoff is "now minus N days" to the millisecond, so it differs on every request; later pages
+            // must still find the result the first page computed.
+            IEnumerable<string> query = Request.Query
+                .Where(q => !q.Key.Equals("pageStart", StringComparison.OrdinalIgnoreCase)
+                    && !q.Key.Equals("pageSize", StringComparison.OrdinalIgnoreCase)
+                    && !q.Key.Equals("userId", StringComparison.OrdinalIgnoreCase)
+                    && !q.Key.Equals("NextUpDateCutoff", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(q => q.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(q => q.Key.ToLowerInvariant() + "=" + q.Value.ToString());
+
+            return userId.ToString("N") + "|" + sectionType + "|" + string.Join("&", query);
         }
 
         [HttpPost("RegisterSection")]

@@ -69,28 +69,263 @@
         }));
     }
 
-    function getHomeScreenSectionFetchFn(serverId, sectionInfo, serverConnections, _userSettings) {
-        return function() {
-            var __userSettings = _userSettings;
-            
-            //var _apiClient = serverConnections.getApiClient(serverId);
-            var queryParams = {
-                UserId: apiClient.getCurrentUserId(),
-                AdditionalData: sectionInfo.AdditionalData,
-                Language: localStorage.getItem(apiClient.getCurrentUserId() + '-language')
-            };
-            
-            if (sectionInfo.Section === 'NextUp') {
-                var cutoffDate = new Date();
-                cutoffDate.setDate(cutoffDate.getDate() - _userSettings.maxDaysForNextUp());
-                
-                queryParams.NextUpDateCutoff = cutoffDate.toISOString();
-                queryParams.EnableRewatching = _userSettings.enableRewatchingInNextUp();
-            }
-            
-            var getUrl = apiClient.getUrl("HomeScreen/Section/" + sectionInfo.Section, queryParams);
-            return apiClient.getJSON(getUrl);
+    function getHomeScreenSectionUrl(sectionInfo, _userSettings, pageStart, pageSize) {
+        var queryParams = {
+            UserId: apiClient.getCurrentUserId(),
+            AdditionalData: sectionInfo.AdditionalData,
+            Language: localStorage.getItem(apiClient.getCurrentUserId() + '-language')
+        };
+
+        if (sectionInfo.Section === 'NextUp') {
+            var cutoffDate = new Date();
+            cutoffDate.setDate(cutoffDate.getDate() - _userSettings.maxDaysForNextUp());
+
+            queryParams.NextUpDateCutoff = cutoffDate.toISOString();
+            queryParams.EnableRewatching = _userSettings.enableRewatchingInNextUp();
         }
+
+        if (pageSize) {
+            queryParams.PageStart = pageStart;
+            queryParams.PageSize = pageSize;
+        }
+
+        return apiClient.getUrl("HomeScreen/Section/" + sectionInfo.Section, queryParams);
+    }
+
+    function getHomeScreenSectionFetchFn(serverId, sectionInfo, serverConnections, _userSettings, pager) {
+        return function() {
+            if (!pager) {
+                return apiClient.getJSON(getHomeScreenSectionUrl(sectionInfo, _userSettings));
+            }
+
+            // A (re)load of the row always starts over at the first page.
+            pager.reset();
+            var generation = pager.generation;
+
+            return apiClient.getJSON(getHomeScreenSectionUrl(sectionInfo, _userSettings, 0, pager.pageSize)).then(function (result) {
+                if (generation === pager.generation) {
+                    pager.loaded = (result.Items || []).length;
+                    pager.total = result.TotalRecordCount || pager.loaded;
+                    // The items container renders the cards after this promise resolves; watch them once they exist.
+                    setTimeout(function () {
+                        if (generation === pager.generation) {
+                            pager.watch();
+                        }
+                    }, 0);
+                }
+                return result;
+            });
+        }
+    }
+
+    var hssImageLoader;
+
+    function getImageLoader() {
+        // Jellyfin's own lazy image loader, looked up from the webpack module cache. It is not reachable any other way.
+        if (hssImageLoader !== undefined) {
+            return hssImageLoader;
+        }
+        hssImageLoader = null;
+        try {
+            var chunkKey = Object.keys(window).find(function (key) { return key.indexOf('webpackChunk') === 0; });
+            var webpackRequire;
+            if (chunkKey && window[chunkKey] && typeof window[chunkKey].push === 'function') {
+                window[chunkKey].push([['hss-image-loader-' + Date.now()], {}, function (req) { webpackRequire = req; }]);
+            }
+            var moduleCache = webpackRequire && webpackRequire.c;
+            if (moduleCache) {
+                for (var id in moduleCache) {
+                    var exported = moduleCache[id] && moduleCache[id].exports;
+                    if (!exported || (typeof exported !== 'object' && typeof exported !== 'function')) {
+                        continue;
+                    }
+                    var candidates = [exported];
+                    for (var name in exported) {
+                        try { candidates.push(exported[name]); } catch (e) { }
+                    }
+                    for (var i = 0; i < candidates.length; i++) {
+                        var candidate = candidates[i];
+                        if (candidate && typeof candidate.lazyChildren === 'function' && typeof candidate.lazyImage === 'function') {
+                            hssImageLoader = candidate;
+                            return hssImageLoader;
+                        }
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn('HomeScreenSections: Jellyfin image loader not found, using fallback.', e);
+        }
+        return hssImageLoader;
+    }
+
+    var hssFallbackImageObserver = null;
+
+    function loadLazyImages(container) {
+        var imageLoader = getImageLoader();
+        if (imageLoader) {
+            imageLoader.lazyChildren(container);
+            return;
+        }
+
+        var elements = container.querySelectorAll('[data-src]');
+        var show = function (el) {
+            var src = el.getAttribute('data-src');
+            if (!src) {
+                return;
+            }
+            el.removeAttribute('data-src');
+            if (el.tagName === 'IMG') {
+                el.src = src;
+            } else {
+                el.style.backgroundImage = "url('" + src.replace(/'/g, "\\'") + "')";
+            }
+            el.classList.remove('lazy-hidden');
+            el.classList.add('lazy-image-fadein-fast');
+        };
+
+        if (typeof IntersectionObserver === 'undefined') {
+            Array.prototype.forEach.call(elements, show);
+            return;
+        }
+        if (hssFallbackImageObserver === null) {
+            hssFallbackImageObserver = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        hssFallbackImageObserver.unobserve(entry.target);
+                        show(entry.target);
+                    }
+                });
+            }, { rootMargin: '0px 600px' });
+        }
+        Array.prototype.forEach.call(elements, function (el) { hssFallbackImageObserver.observe(el); });
+    }
+
+    // After cards were appended: the row's scroller and its arrow buttons only re-measure on their own when they
+    // scroll or resize. Without this the right arrow stays disabled ("at the end") and TV scrolling stops at the old end.
+    function refreshScroller(itemsContainer) {
+        var scrollerElem = itemsContainer.closest('.emby-scroller, [is="emby-scroller"]');
+        if (!scrollerElem) {
+            return;
+        }
+        try {
+            var scrollerInstance = scrollerElem.scroller;
+            if (scrollerInstance && typeof scrollerInstance.reload === 'function') {
+                scrollerInstance.reload();
+            }
+            var eventName = scrollerInstance && typeof scrollerInstance.getScrollEventName === 'function' ? scrollerInstance.getScrollEventName() : 'scroll';
+            var frame = scrollerInstance && typeof scrollerInstance.getScrollFrame === 'function' ? scrollerInstance.getScrollFrame() : scrollerElem;
+            (frame || scrollerElem).dispatchEvent(new CustomEvent(eventName, { bubbles: false }));
+        } catch (e) {
+            console.warn('HomeScreenSections: could not refresh the row scroller', e);
+        }
+    }
+
+    // Loads a long row in pages: the next page is fetched when one of the last cards scrolls into view.
+    function createSectionPager(sectionInfo, _userSettings, itemsContainer) {
+        var pager = {
+            pageSize: 20,
+            prefetchCards: 6,
+            loaded: 0,
+            total: 0,
+            loading: false,
+            generation: 0,
+            observer: null
+        };
+
+        pager.reset = function () {
+            pager.generation++;
+            pager.loaded = 0;
+            pager.total = 0;
+            pager.loading = false;
+            if (pager.observer) {
+                pager.observer.disconnect();
+                pager.observer = null;
+            }
+        };
+
+        pager.watch = function () {
+            if (pager.observer) {
+                pager.observer.disconnect();
+                pager.observer = null;
+            }
+            if (pager.loaded >= pager.total || typeof IntersectionObserver === 'undefined' || !itemsContainer.isConnected) {
+                return;
+            }
+            var cards = itemsContainer.querySelectorAll('.card');
+            if (cards.length === 0) {
+                return;
+            }
+            var trigger = cards[Math.max(0, cards.length - pager.prefetchCards)];
+            pager.observer = new IntersectionObserver(function (entries) {
+                if (entries.some(function (entry) { return entry.isIntersecting; })) {
+                    pager.loadMore();
+                }
+            });
+            pager.observer.observe(trigger);
+        };
+
+        pager.loadMore = function () {
+            if (pager.loading || pager.loaded >= pager.total) {
+                return;
+            }
+            pager.loading = true;
+            if (pager.observer) {
+                pager.observer.disconnect();
+                pager.observer = null;
+            }
+            var generation = pager.generation;
+
+            apiClient.getJSON(getHomeScreenSectionUrl(sectionInfo, _userSettings, pager.loaded, pager.pageSize)).then(function (result) {
+                if (generation !== pager.generation) {
+                    return; // the row was reloaded in the meantime
+                }
+                pager.loading = false;
+                var items = result.Items || [];
+                if (items.length === 0) {
+                    pager.total = pager.loaded;
+                    return;
+                }
+                pager.loaded += items.length;
+                pager.total = result.TotalRecordCount || pager.total;
+
+                var temp = document.createElement('div');
+                temp.innerHTML = itemsContainer.getItemsHtml(items);
+                var fragment = document.createDocumentFragment();
+                var added = [];
+                while (temp.firstChild) {
+                    added.push(temp.firstChild);
+                    fragment.appendChild(temp.firstChild);
+                }
+                itemsContainer.appendChild(fragment);
+                added.forEach(function (node) {
+                    if (node.nodeType === 1) {
+                        loadLazyImages(node);
+                    }
+                });
+
+                refreshScroller(itemsContainer);
+                pager.watch();
+            }, function (error) {
+                if (generation === pager.generation) {
+                    pager.loading = false;
+                    console.error('HomeScreenSections: loading more items for ' + sectionInfo.Section + ' failed', error);
+                    // Try again once the trigger card scrolls into view again.
+                    setTimeout(function () {
+                        if (generation === pager.generation) {
+                            pager.watch();
+                        }
+                    }, 5000);
+                }
+            });
+        };
+
+        return pager;
+    }
+
+    function isPagedSection(sectionInfo) {
+        var key = sectionInfo.Section || '';
+        // Discover/Upcoming draw their own cards with per-row indexes; the small library buttons wrap instead of scrolling.
+        return sectionInfo.ViewMode !== 'Small' && key !== 'Discover' && key !== 'DiscoverMovies' && key !== 'DiscoverTV' && key.indexOf('Upcoming') !== 0;
     }
     
     function getHomeScreenSectionItemsHtmlFn(useEpisodeImages, enableOverflow, sectionKey, cardBuilder, getShapeFn, imageHelper, appRouter, additionalSettings) {
@@ -354,7 +589,8 @@
                     ShowDetailsMenu: sectionInfo.ShowDetailsMenu
                 }
                 
-                itemsContainer.fetchData = getHomeScreenSectionFetchFn(apiClient.serverId(), sectionInfo, u.A, userSettings);
+                var pager = isPagedSection(sectionInfo) ? createSectionPager(sectionInfo, userSettings, itemsContainer) : null;
+                itemsContainer.fetchData = getHomeScreenSectionFetchFn(apiClient.serverId(), sectionInfo, u.A, userSettings, pager);
                 
                 var shapeBuilder = {{shapebuilder_hook}};
                 
