@@ -28,6 +28,12 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
             m_translationManager = translationManager;
             m_dataCache = dataCache;
             m_configurationManager = _configurationManager;
+
+            // Section order, enabled sections or user overrides changed in the admin settings: every user's snapshot is stale.
+            if (HomeScreenSectionsPlugin.Instance != null)
+            {
+                HomeScreenSectionsPlugin.Instance.ConfigurationChanged += (_, _) => m_dataCache.ExpireAll();
+            }
         }
 
         public List<HomeScreenSectionInfo>? GetCachedSectionsForUser(Guid userId, string? language, int page, int pageSize, Guid pageHash)
@@ -133,8 +139,9 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
             }
             spinWait.Reset();
 
-            // If there's no data at all then we wait until its started.
-            while (!m_dataCache.Cache[pageHash.Value].SectionsInProgress.Any() && !m_dataCache.Cache[pageHash.Value].OrderedSections.Any())
+            // Wait until the cache has been set up. Checking SectionsInProgress/OrderedSections here instead would spin
+            // forever when no sections are enabled, as both stay empty.
+            while (!m_dataCache.Cache[pageHash.Value].IsInitialised)
             {
                 spinWait.SpinOnce();
             }
@@ -220,6 +227,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
                         });
                     }
                 }
+
+                userSectionsData.IsInitialised = true;
             }
             
             Parallel.ForEach(groupedOrderedSections, orderedSections =>
