@@ -1,4 +1,5 @@
-﻿using Jellyfin.Plugin.HomeScreenSections.Configuration;
+﻿using System.Collections.Concurrent;
+using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.Library;
 using Jellyfin.Plugin.HomeScreenSections.Model.Dto;
 using MediaBrowser.Controller.Entities;
@@ -24,6 +25,14 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
         private readonly ILibraryManager m_libraryManager;
         private readonly IUserManager m_userManager;
         private readonly IUserDataManager m_userDataManager;
+
+        // When each series was last played, per user. Finding it filters episodes by played state, which costs
+        // about 0.3 s a query on a large library whatever the rest of the query; the row asked it on every load.
+        // A user's entries go as soon as any of their user data is saved (played, progress, marked watched),
+        // the lifetime only bounds what an event missed.
+        private static readonly TimeSpan s_lastPlayedLifetime = TimeSpan.FromHours(1);
+        private static readonly ConcurrentDictionary<(Guid UserId, Guid SeriesId), (DateTime? LastPlayed, DateTime Expires)> s_seriesLastPlayed = new();
+        private static int s_subscribed;
         
         public ContinueWatchingNextUpSection(
             IHomeScreenManager homeScreenManager,
@@ -36,6 +45,12 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
             m_libraryManager = libraryManager;
             m_userManager = userManager;
             m_userDataManager = userDataManager;
+
+            // The section may be constructed more than once; the cache is shared, so subscribe once.
+            if (Interlocked.Exchange(ref s_subscribed, 1) == 0)
+            {
+                userDataManager.UserDataSaved += (_, e) => ForgetUser(e.UserId);
+            }
         }
         
         public QueryResult<BaseItemDto> GetResults(HomeScreenSectionPayload payload, IQueryCollection queryCollection)
@@ -81,6 +96,17 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
             return new QueryResult<BaseItemDto>(sortedItems);
         }
 
+        private static void ForgetUser(Guid userId)
+        {
+            foreach ((Guid UserId, Guid SeriesId) key in s_seriesLastPlayed.Keys)
+            {
+                if (key.UserId == userId)
+                {
+                    s_seriesLastPlayed.TryRemove(key, out _);
+                }
+            }
+        }
+
         private Dictionary<Guid, DateTime> BuildSeriesLastPlayedLookup(List<BaseItemDto> items, Guid userId)
         {
             Dictionary<Guid, DateTime> lookup = new Dictionary<Guid, DateTime>();
@@ -96,6 +122,23 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
                 .Distinct()
                 .ToList();
 
+            if (seriesIds.Count == 0) return lookup;
+
+            DateTime now = DateTime.UtcNow;
+            List<Guid> cachedSeries = new List<Guid>();
+            foreach (Guid seriesId in seriesIds)
+            {
+                if (s_seriesLastPlayed.TryGetValue((userId, seriesId), out (DateTime? LastPlayed, DateTime Expires) cached) && cached.Expires > now)
+                {
+                    cachedSeries.Add(seriesId);
+                    if (cached.LastPlayed != null)
+                    {
+                        lookup[seriesId] = cached.LastPlayed.Value;
+                    }
+                }
+            }
+
+            seriesIds = seriesIds.Except(cachedSeries).ToList();
             if (seriesIds.Count == 0) return lookup;
 
             // One query for every series instead of one each: with a query per series the row took about a second
@@ -147,6 +190,11 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
                     }
                 }
             }
+            foreach (Guid seriesId in seriesIds)
+            {
+                s_seriesLastPlayed[(userId, seriesId)] = (lookup.TryGetValue(seriesId, out DateTime date) ? date : null, now + s_lastPlayedLifetime);
+            }
+
             return lookup;
         }
 
