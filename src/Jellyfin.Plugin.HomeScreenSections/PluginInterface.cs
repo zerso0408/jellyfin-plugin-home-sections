@@ -5,10 +5,12 @@ using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections;
 using Jellyfin.Plugin.HomeScreenSections.Library;
 using Jellyfin.Plugin.HomeScreenSections.Model;
+using Jellyfin.Plugin.HomeScreenSections.Model.Dto;
 using MediaBrowser.Controller;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Querying;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -29,46 +31,19 @@ namespace Jellyfin.Plugin.HomeScreenSections
                 {
                     OnGetResults = sectionPayload =>
                     {
-                        JObject jsonPayload = JObject.FromObject(sectionPayload);
-                        
-                        if (payload.ResultsAssembly != null && payload.ResultsClass != null && payload.ResultsMethod != null)
+                        try
                         {
-                            Type? resultsHandlerClass = AssemblyLoadContext.All.SelectMany(x => x.Assemblies)
-                                .FirstOrDefault(x => x.FullName == payload.ResultsAssembly)?.GetTypes()
-                                .FirstOrDefault(x => x.FullName == payload.ResultsClass);
-
-                            if (resultsHandlerClass != null)
-                            {
-                                object resultsHandler = ActivatorUtilities.CreateInstance(HomeScreenSectionsPlugin.Instance.ServiceProvider, resultsHandlerClass);
-                                
-                                MethodInfo? resultsHandlerMethod = resultsHandlerClass.GetMethod(payload.ResultsMethod);
-
-                                object? payloadObj = jsonPayload.ToObject(resultsHandlerMethod!.GetParameters()[0].ParameterType);
-
-                                if (payloadObj != null)
-                                {
-                                    QueryResult<BaseItemDto>? results = resultsHandlerMethod?.Invoke(resultsHandler, new [] { payloadObj }) as QueryResult<BaseItemDto>;
-                                    
-                                    return results ?? new QueryResult<BaseItemDto>();
-                                }
-                            }
+                            return GetRegisteredSectionResults(payload, sectionPayload, serverApplicationHost);
                         }
-                        
-                        if (payload.ResultsEndpoint != null)
+                        catch (Exception ex)
                         {
-                            string? publishedServerUrl = serverApplicationHost.GetType()
-                                .GetProperty("PublishedServerUrl", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(serverApplicationHost) as string;
-                    
-                            HttpClient client = new HttpClient();
-                            client.BaseAddress = new Uri(publishedServerUrl ?? $"http://localhost:{serverApplicationHost.HttpPort}");
-                        
-                            HttpResponseMessage responseMessage = client.PostAsync(payload.ResultsEndpoint, 
-                                new StringContent(jsonPayload.ToString(Formatting.None), MediaTypeHeaderValue.Parse("application/json"))).GetAwaiter().GetResult();
-
-                            return JsonConvert.DeserializeObject<QueryResult<BaseItemDto>>(responseMessage.Content.ReadAsStringAsync().GetAwaiter().GetResult()) ?? new QueryResult<BaseItemDto>();
+                            // A section that throws answered the client's request with a 500 and showed nothing;
+                            // an empty row is what it shows anyway, and the log says which one failed.
+                            HomeScreenSectionsPlugin.Instance.ServiceProvider.GetService<ILoggerFactory>()?
+                                .CreateLogger(typeof(PluginInterface))
+                                .LogError(ex, "Home Screen Sections: section '{Section}' failed; answering with an empty row.", payload.Id);
+                            return new QueryResult<BaseItemDto>(Array.Empty<BaseItemDto>());
                         }
-
-                        return new QueryResult<BaseItemDto>();
                     }
                 });
 
@@ -81,6 +56,63 @@ namespace Jellyfin.Plugin.HomeScreenSections
                 // Another plugin added or changed a section (e.g. after saving its settings).
                 HomeScreenSectionsPlugin.InvalidateSectionCaches();
             }
+        }
+
+        private static QueryResult<BaseItemDto> GetRegisteredSectionResults(
+            SectionRegisterPayload payload,
+            HomeScreenSectionPayload sectionPayload,
+            IServerApplicationHost serverApplicationHost)
+        {
+            JObject jsonPayload = JObject.FromObject(sectionPayload);
+            
+            if (payload.ResultsAssembly != null && payload.ResultsClass != null && payload.ResultsMethod != null)
+            {
+                Type? resultsHandlerClass = AssemblyLoadContext.All.SelectMany(x => x.Assemblies)
+                    .FirstOrDefault(x => x.FullName == payload.ResultsAssembly)?.GetTypes()
+                    .FirstOrDefault(x => x.FullName == payload.ResultsClass);
+
+                if (resultsHandlerClass != null)
+                {
+                    object resultsHandler = ActivatorUtilities.CreateInstance(HomeScreenSectionsPlugin.Instance.ServiceProvider, resultsHandlerClass);
+                    
+                    // The public method of that name taking one parameter, the payload. GetMethod(name) threw
+                    // AmbiguousMatchException as soon as the class had an overload of it (Home Sections Plus'
+                    // seasonal rows, whose preview takes a date too), and every one of its rows answered 500.
+                    MethodInfo? resultsHandlerMethod = resultsHandlerClass
+                        .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                        .FirstOrDefault(x => x.Name == payload.ResultsMethod && x.GetParameters().Length == 1);
+
+                    if (resultsHandlerMethod == null)
+                    {
+                        throw new MissingMethodException(payload.ResultsClass, payload.ResultsMethod);
+                    }
+
+                    object? payloadObj = jsonPayload.ToObject(resultsHandlerMethod.GetParameters()[0].ParameterType);
+
+                    if (payloadObj != null)
+                    {
+                        QueryResult<BaseItemDto>? results = resultsHandlerMethod?.Invoke(resultsHandler, new [] { payloadObj }) as QueryResult<BaseItemDto>;
+                        
+                        return results ?? new QueryResult<BaseItemDto>();
+                    }
+                }
+            }
+            
+            if (payload.ResultsEndpoint != null)
+            {
+                string? publishedServerUrl = serverApplicationHost.GetType()
+                    .GetProperty("PublishedServerUrl", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(serverApplicationHost) as string;
+        
+                HttpClient client = new HttpClient();
+                client.BaseAddress = new Uri(publishedServerUrl ?? $"http://localhost:{serverApplicationHost.HttpPort}");
+            
+                HttpResponseMessage responseMessage = client.PostAsync(payload.ResultsEndpoint, 
+                    new StringContent(jsonPayload.ToString(Formatting.None), MediaTypeHeaderValue.Parse("application/json"))).GetAwaiter().GetResult();
+
+                return JsonConvert.DeserializeObject<QueryResult<BaseItemDto>>(responseMessage.Content.ReadAsStringAsync().GetAwaiter().GetResult()) ?? new QueryResult<BaseItemDto>();
+            }
+
+            return new QueryResult<BaseItemDto>();
         }
 
         /// <summary>
