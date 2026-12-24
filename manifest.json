@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "guid": "b8298e01-2697-407a-b44d-aa8dc795e850",
+    "versions": [
+      {
+        "version": "3.0.4.11",
+        "changelog": "Fork build: section API for other plugins, users can order their sections, faster Continue Watching and Next Up.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/zerso0408/jellyfin-plugin-home-sections/releases/download/v3.0.4.11/home-screen-sections_3.0.4.11.zip",
+        "checksum": "3b6bab0e9e1fddf35ea5e94d541b71a6",
+        "timestamp": "2026-12-24T00:48:37Z"
+      }
+    ],
+    "name": "Home Screen Sections",
+    "description": "Dynamic, Netflix style home screen sections for Jellyfin. Fork by zerso0408.",
+    "overview": "Server provided home screen sections.",
+    "owner": "IAmParadox27",
+    "category": "General"
+  }
+]
