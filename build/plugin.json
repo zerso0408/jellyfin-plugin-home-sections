@@ -1,0 +1,17 @@
+{
+  "slug": "home-screen-sections",
+  "folder": "HomeScreenSections",
+  "project": "src/Jellyfin.Plugin.HomeScreenSections/Jellyfin.Plugin.HomeScreenSections.csproj",
+  "meta": "build/meta.json",
+  "files": [
+    "Jellyfin.Plugin.HomeScreenSections.dll",
+    "Jellyfin.Plugin.HomeScreenSections.pdb",
+    "Jellyfin.Plugin.HomeScreenSections.deps.json",
+    "logo.png"
+  ],
+  "assemblyInfo": "src/Jellyfin.Plugin.HomeScreenSections/Properties/AssemblyInfo.cs",
+  "properties": {
+    "JellyfinVersion": "12.0.0",
+    "GitBranch": "fork-zerso0408"
+  }
+}
